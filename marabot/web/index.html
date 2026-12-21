@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mara AI · Trade Bot</title>
+<style>
+:root{--bg:#0e1116;--card:#161b22;--line:#262d36;--fg:#e6edf3;--mute:#8b949e;--blue:#257de0;--green:#2ea043;--red:#ec4647}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}.badge{background:#3b2f00;color:#f2c94c;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
+main{max-width:1000px;margin:auto;padding:24px;display:grid;gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,select,button{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+button{background:var(--blue);border:0;cursor:pointer;font-weight:600}button.sell{background:var(--red)}button.buy{background:var(--green)}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500}.best{color:var(--green);font-weight:600}.err{color:var(--mute)}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.k{font-size:24px;font-weight:700}.mute{color:var(--mute)}
+</style></head><body>
+<header><h1>🤖 Mara AI · Trade Bot</h1><span class="badge">PAPER MODE</span><span class="mute" id="upd"></span></header>
+<main>
+<div class="card"><div class="row"><b>Coin</b><input id="base" value="BTC" size="6"><button onclick="load()">Refresh</button>
+<span class="mute" id="spread"></span></div>
+<table><thead><tr><th>exchange</th><th>market</th><th>bid</th><th>ask</th><th>API keys</th></tr></thead><tbody id="q"></tbody></table></div>
+<div class="card"><b>Paper order</b><p class="mute">Fills at the live bid/ask with a 0.1% fee. No real money moves.</p>
+<div class="row"><select id="ex"></select><input id="usd" type="number" value="100" min="1"> USD
+<button class="buy" onclick="order('buy')">Buy</button><button class="sell" onclick="order('sell')">Sell</button><span id="msg" class="mute"></span></div></div>
+<div class="card"><div class="row" style="justify-content:space-between"><b>Paper account</b><span><span class="mute">cash</span> <span class="k" id="cash"></span></span></div>
+<table><thead><tr><th>position</th><th>qty</th></tr></thead><tbody id="pos"></tbody></table></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), f=x=>x>=1?x.toLocaleString(undefined,{maximumFractionDigits:2}):x.toPrecision(5);
+async function load(){
+  const base=$('base').value.trim().toUpperCase(), r=await (await fetch('/api/quotes?base='+base)).json();
+  const ok=r.filter(x=>!x.error), lo=Math.min(...ok.map(x=>x.ask)), hi=Math.max(...ok.map(x=>x.bid));
+  $('q').innerHTML=r.map(x=>x.error?`<tr><td>${x.exchange}</td><td class="err" colspan="3">unavailable (${x.error})</td><td>${x.keys?'✅':'—'}</td></tr>`:
+   `<tr><td>${x.exchange}</td><td>${x.symbol}</td><td class="${x.bid===hi?'best':''}">${f(x.bid)}</td><td class="${x.ask===lo?'best':''}">${f(x.ask)}</td><td>${x.keys?'✅':'—'}</td></tr>`).join('');
+  $('ex').innerHTML=ok.map(x=>`<option>${x.exchange}</option>`).join('');
+  $('spread').textContent=ok.length>1?`best bid vs best ask: ${((hi/lo-1)*100).toFixed(3)}%`:'';
+  $('upd').textContent='updated '+new Date().toLocaleTimeString(); acct();
+}
+async function acct(){const a=await (await fetch('/api/account')).json();$('cash').textContent='$'+f(a.cash);
+  const p=Object.entries(a.positions);$('pos').innerHTML=p.length?p.map(([k,v])=>`<tr><td>${k}</td><td>${f(v)}</td></tr>`).join(''):'<tr><td class="mute" colspan="2">no positions</td></tr>';}
+async function order(side){const r=await (await fetch('/api/paper-order',{method:'POST',body:JSON.stringify({exchange:$('ex').value,base:$('base').value,side,usd:$('usd').value})})).json();
+  $('msg').textContent=r.error?'⚠ '+r.error:`${side} ${f(r.qty)} @ ${f(r.price)}`;acct();}
+load();setInterval(load,15000);
+</script></body></html>
