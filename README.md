@@ -1,6 +1,13 @@
-# 🤖 Mara AI · Trade Bot
+<p align="center"><img src="docs/banner.svg" alt="Mara AI Trade Bot" width="100%"></p>
 
-Early skeleton of a multi-exchange trading bot: one interface over **Hyperliquid, Binance, OKX, Bitget, Gate, KuCoin and BingX**, a local dashboard, and a paper account. **No live orders yet** — by design.
+<p align="center">
+<a href="https://github.com/maraai-dev/mara-trade-bot/actions/workflows/tests.yml"><img src="https://github.com/maraai-dev/mara-trade-bot/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+<img src="https://img.shields.io/badge/python-3.11%2B-3987e5" alt="Python 3.11+">
+<img src="https://img.shields.io/badge/mode-paper%20only-fbb315" alt="paper only">
+<img src="https://img.shields.io/badge/license-MIT-555" alt="MIT">
+</p>
+
+A trading bot in progress. It reads live prices from **Hyperliquid, Binance, OKX, Bitget, Gate, KuCoin and BingX**, records Binance Futures order flow, turns it into signals, and scores those signals in the open. It trades a paper account only: **there are no live orders yet**, on purpose.
 
 ![Dashboard on order flow recorded on 21 Dec 2026](docs/dashboard.jpg)
 
@@ -59,6 +66,20 @@ The dashboard scores them on everything recorded so far. **First 10.5 hours (30 
 | Book imbalance | 101 | 50% | -0.041% | -0.141% |
 
 Half a day of one market is far too little to trust. The interesting hint is that following whales lost money: price tended to snap back. Slippage is not included.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  BF[Binance Futures<br>trades + order book] --> C[Collector<br>1-minute bars]
+  C --> DB[(SQLite)]
+  DB --> S[Signals<br>divergence, whales, imbalance]
+  S --> SB[Scoreboard<br>after fees]
+  S --> D[Dashboard]
+  SB --> D
+  EX[7 exchanges<br>best bid / ask] --> D
+  D --> P[Paper account]
+```
 
 ## Roadmap
 
