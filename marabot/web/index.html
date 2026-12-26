@@ -2,44 +2,170 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mara AI · Trade Bot</title>
 <style>
-:root{--bg:#0e1116;--card:#161b22;--line:#262d36;--fg:#e6edf3;--mute:#8b949e;--blue:#257de0;--green:#2ea043;--red:#ec4647}
-*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--fg)}
-header{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--line)}
-h1{font-size:18px;margin:0}.badge{background:#3b2f00;color:#f2c94c;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
-main{max-width:1000px;margin:auto;padding:24px;display:grid;gap:20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-input,select,button{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
-button{background:var(--blue);border:0;cursor:pointer;font-weight:600}button.sell{background:var(--red)}button.buy{background:var(--green)}
-table{width:100%;border-collapse:collapse}th,td{padding:8px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
-th{color:var(--mute);font-weight:500}.best{color:var(--green);font-weight:600}.err{color:var(--mute)}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
-.k{font-size:24px;font-weight:700}.mute{color:var(--mute)}
-</style></head><body>
-<header><h1>🤖 Mara AI · Trade Bot</h1><span class="badge">PAPER MODE</span><span class="mute" id="upd"></span></header>
-<main>
-<div class="card"><div class="row"><b>Coin</b><input id="base" value="BTC" size="6"><button onclick="load()">Refresh</button>
-<span class="mute" id="spread"></span></div>
-<table><thead><tr><th>exchange</th><th>market</th><th>bid</th><th>ask</th><th>API keys</th></tr></thead><tbody id="q"></tbody></table></div>
-<div class="card"><b>Paper order</b><p class="mute">Fills at the live bid/ask with a 0.1% fee. No real money moves.</p>
-<div class="row"><select id="ex"></select><input id="usd" type="number" value="100" min="1"> USD
-<button class="buy" onclick="order('buy')">Buy</button><button class="sell" onclick="order('sell')">Sell</button><span id="msg" class="mute"></span></div></div>
-<div class="card"><div class="row" style="justify-content:space-between"><b>Paper account</b><span><span class="mute">cash</span> <span class="k" id="cash"></span></span></div>
-<table><thead><tr><th>position</th><th>qty</th></tr></thead><tbody id="pos"></tbody></table></div>
-</main>
+:root{color-scheme:dark;--bg:#101112;--card:#191919;--line:#2b2b2c;--fg:#f2f2f0;--mute:#a3a29d;--buy:#3987e5;--sell:#e66767;--mid:#383838;--warn:#fbb315;--good:#0aac23}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+.wrap{max-width:1280px;margin:auto;padding:0 20px 40px}
+header{display:flex;align-items:center;gap:20px;padding:24px 0 20px;flex-wrap:wrap}
+#orb{width:92px;height:92px;flex:none}
+#orb .body{transition:fill 1s}
+#orb .lid{animation:blink 5s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}
+.say{flex:1;min-width:240px}
+h1{font-size:14px;font-weight:600;color:var(--mute);margin:0}
+#mood{font-size:26px;line-height:1.25;font-weight:650;margin:2px 0;text-wrap:balance}
+h2{font-size:15px;margin:0}
+.mute{color:var(--mute)}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{border:1px solid var(--line);border-radius:99px;padding:4px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--mute)}
+.pill.on i{background:var(--good)}.pill.off i{background:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.c12{grid-column:span 12}.c8{grid-column:span 8}.c7{grid-column:span 7}.c5{grid-column:span 5}.c4{grid-column:span 4}
+@media(max-width:900px){.c8,.c7,.c5,.c4{grid-column:span 12}}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{background:#111;color:var(--fg);border:1px solid #444;border-radius:7px;padding:7px 10px;font:inherit}
+button{cursor:pointer;font-weight:600}button:hover{border-color:#777}
+button[aria-pressed=true]{background:#333;border-color:#777}
+button.buy{background:#1f66bd;border-color:#1f66bd}button.sell{background:#b83f40;border-color:#b83f40}
+:focus-visible{outline:2px solid var(--buy);outline-offset:2px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:500;font-size:12px}
+.best{font-weight:700}.best::before{content:"★ ";color:var(--warn)}
+#heat{display:grid;gap:2px}
+.hr{display:grid;grid-template-columns:92px 1fr 62px 74px;gap:10px;align-items:center;width:100%;padding:1px 4px;border:1px solid transparent;border-radius:5px;background:none;font-weight:400;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.hr span:first-child{text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.hr canvas{width:100%;height:14px;display:block}
+.hr[aria-pressed=true]{background:#2a2a2a;border-color:#666}
+.hh{color:var(--mute);cursor:default}
+.key{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mute)}
+.key b{width:110px;height:8px;border-radius:2px;background:linear-gradient(90deg,var(--sell),var(--mid),var(--buy))}
+#feed{max-height:730px;overflow:auto;margin:0;padding:0;list-style:none}
+#feed button{display:grid;grid-template-columns:20px 1fr auto;gap:8px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 4px;font-weight:400}
+#feed button:hover{background:#222}
+.up,.dn{font-weight:700}.up{color:var(--buy)}.dn{color:var(--sell)}
+#chart svg{display:block;width:100%;height:auto}
+#chart{position:relative}
+#tip{position:absolute;pointer-events:none;background:#262626;border:1px solid #4a4a4a;border-radius:7px;padding:7px 10px;font-size:12px;display:none;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:2}
+.big{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--mute);margin:10px 0 0;max-width:75ch}
+@media(max-width:560px){.hr{grid-template-columns:72px 1fr 52px}.hr span:last-child{display:none}#mood{font-size:20px}#orb{width:68px;height:68px}}
+@media(prefers-reduced-motion:reduce){#orb .lid{animation:none}#orb .body{transition:none}}
+</style></head><body><div class="wrap">
+<header>
+ <svg id="orb" viewBox="0 0 100 100" role="img" aria-label="Mara's mood">
+  <circle class="body" cx="50" cy="50" r="46" fill="#383838"/>
+  <g fill="#fff"><ellipse class="lid" cx="35" cy="43" rx="7" ry="9"/><ellipse class="lid" cx="65" cy="43" rx="7" ry="9"/></g>
+  <path id="mouth" d="M32 68 Q50 68 68 68" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>
+ </svg>
+ <div class="say"><h1>Mara AI · Trade Bot</h1><p id="mood">Looking at the tape…</p><span class="mute" id="moodsub"></span></div>
+ <div class="pills"><span class="pill">Paper mode</span><span class="pill" id="live"><i></i>collector</span>
+ <button id="snd" aria-pressed="false" title="Play a sound on a new whale minute">🐋 Whale ping: off</button></div>
+</header>
+<main class="grid">
+ <section class="card c12"><div class="head"><div class="row"><h2 id="sym">BTCUSDT</h2><span class="big" id="px"></span><span class="mute" id="symsub"></span></div>
+  <div class="row" id="range"></div></div>
+  <div id="chart"></div><p class="note">▲ bullish and ▼ bearish signals sit on the price line. CVD is the running sum of taker buys minus taker sells; when it disagrees with price, that is a divergence.</p></section>
+ <section class="card c7"><div class="head"><h2>Who is pushing, last 60 minutes</h2><span class="key">sellers <b></b> buyers</span></div><div id="heat"></div></section>
+ <section class="card c5"><div class="head"><h2>Signals</h2><span class="mute">last 4 hours</span></div><ul id="feed"></ul></section>
+ <section class="card c12"><div class="head"><h2>Do the signals work?</h2><span class="mute" id="boardsub"></span></div>
+  <div class="scroll"><table><thead><tr><th>signal</th><th>count</th><th>right after 15 min</th><th>avg move</th><th>vs random entry</th><th>after fees</th></tr></thead><tbody id="board"></tbody></table></div>
+  <p class="note">Measured on everything this machine recorded in the last 7 days. "After fees" takes off 0.10% for a taker round trip; slippage is not included. Coins move together, so signals that fire at the same time are not independent.</p></section>
+ <section class="card c7"><div class="head"><div class="row"><h2>Live prices</h2><input id="base" value="BTC" size="6" aria-label="Coin"><button id="go">Refresh</button></div><span class="mute" id="spread"></span></div>
+  <div class="scroll"><table><thead><tr><th>exchange</th><th>market</th><th>bid</th><th>ask</th><th>API keys</th></tr></thead><tbody id="q"></tbody></table></div></section>
+ <section class="card c5"><div class="head"><h2>Paper account</h2><span><span class="mute">cash</span> <span class="big" id="cash"></span></span></div>
+  <div class="row"><select id="ex" aria-label="Exchange"></select><input id="usd" type="number" value="100" min="1" style="width:90px" aria-label="Order size in USD"> USD
+  <button class="buy" data-side="buy">Buy</button><button class="sell" data-side="sell">Sell</button></div>
+  <p class="note" id="msg" role="status">Fills at the live bid or ask with a 0.1% fee. No real money moves.</p>
+  <table><thead><tr><th>position</th><th>quantity</th></tr></thead><tbody id="pos"></tbody></table></section>
+</main></div>
 <script>
-const $=id=>document.getElementById(id), f=x=>x>=1?x.toLocaleString(undefined,{maximumFractionDigits:2}):x.toPrecision(5);
-async function load(){
-  const base=$('base').value.trim().toUpperCase(), r=await (await fetch('/api/quotes?base='+base)).json();
-  const ok=r.filter(x=>!x.error), lo=Math.min(...ok.map(x=>x.ask)), hi=Math.max(...ok.map(x=>x.bid));
-  $('q').innerHTML=r.map(x=>x.error?`<tr><td>${x.exchange}</td><td class="err" colspan="3">unavailable (${x.error})</td><td>${x.keys?'✅':'—'}</td></tr>`:
-   `<tr><td>${x.exchange}</td><td>${x.symbol}</td><td class="${x.bid===hi?'best':''}">${f(x.bid)}</td><td class="${x.ask===lo?'best':''}">${f(x.ask)}</td><td>${x.keys?'✅':'—'}</td></tr>`).join('');
-  $('ex').innerHTML=ok.map(x=>`<option>${x.exchange}</option>`).join('');
-  $('spread').textContent=ok.length>1?`best bid vs best ask: ${((hi/lo-1)*100).toFixed(3)}%`:'';
-  $('upd').textContent='updated '+new Date().toLocaleTimeString(); acct();
+const $=id=>document.getElementById(id), MIN=60000;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f=x=>x>=1000?x.toLocaleString('en-US',{maximumFractionDigits:1}):x>=1?x.toLocaleString('en-US',{maximumFractionDigits:4}):x.toPrecision(5);
+const sg=x=>x<0?'−':'+', pc=(x,d=2)=>sg(x)+Math.abs(x*100).toFixed(d)+'%';
+const usd=x=>{const a=Math.abs(x);return sg(x)+'$'+(a>=1e9?(a/1e9).toFixed(1)+'B':a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?(a/1e3).toFixed(0)+'K':a.toFixed(0))};
+const tm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}), short=s=>s.replace(/USDT$/,'');
+const get=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()};
+const mix=v=>{v=Math.max(-1,Math.min(1,v));const m=[56,56,56],e=v>0?[57,135,229]:[230,103,103],k=Math.sqrt(Math.abs(v));return`rgb(${m.map((a,i)=>Math.round(a+(e[i]-a)*k))})`};
+let cur='BTCUSDT', mins=240, seen=null, ping=false, actx;
+
+const MOODS=[[-.12,'Everyone found the sell button at once.'],[-.04,'Sellers are leaning on it.'],[.04,'Nobody is in charge. Suspicious.'],[.12,'Buyers are being pushy.'],[9,'Buyers are paying any price they see.']];
+function mood(d){
+  const m=d.mood;$('mood').textContent=!d.live?'I am looking at old data. Start the collector.':d.coins[0].cells.filter(v=>v!==null).length<10?'Just woke up. Give me a few minutes.':MOODS.find(x=>m<x[0])[1];
+  $('moodsub').textContent=`${pc(m,1)} net taker flow on $${(d.vol/1e9).toFixed(2)}B traded in the hour to ${new Date(d.end).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`;
+  document.querySelector('#orb .body').setAttribute('fill',mix(m*5));
+  $('mouth').setAttribute('d',`M32 68 Q50 ${68+Math.max(-16,Math.min(16,m*130))} 68 68`);
+  $('live').className='pill '+(d.live?'on':'off');$('live').innerHTML='<i></i>'+(d.live?'collector live':'collector offline');
 }
-async function acct(){const a=await (await fetch('/api/account')).json();$('cash').textContent='$'+f(a.cash);
-  const p=Object.entries(a.positions);$('pos').innerHTML=p.length?p.map(([k,v])=>`<tr><td>${k}</td><td>${f(v)}</td></tr>`).join(''):'<tr><td class="mute" colspan="2">no positions</td></tr>';}
-async function order(side){const r=await (await fetch('/api/paper-order',{method:'POST',body:JSON.stringify({exchange:$('ex').value,base:$('base').value,side,usd:$('usd').value})})).json();
-  $('msg').textContent=r.error?'⚠ '+r.error:`${side} ${f(r.qty)} @ ${f(r.price)}`;acct();}
-load();setInterval(load,15000);
+function heat(d){
+  $('heat').innerHTML='<div class="hr hh"><span>coin</span><span style="text-align:left">each cell is one minute, now on the right</span><span>price</span><span>net flow</span></div>'+
+   d.coins.map(c=>`<button class="hr" data-s="${esc(c.symbol)}" aria-pressed="${c.symbol===cur}"><span>${esc(short(c.symbol))}</span><canvas width="${c.cells.length*8}" height="14" title="${esc(short(c.symbol))}: buyers minus sellers ${pc(c.pressure,1)} of volume over the hour"></canvas><span>${pc(c.change)}</span><span>${usd(c.cvd)}</span></button>`).join('');
+  document.querySelectorAll('#heat canvas').forEach((cv,i)=>{const x=cv.getContext('2d');d.coins[i].cells.forEach((v,j)=>{if(v===null)return;x.fillStyle=mix(v);x.fillRect(j*8,0,7,14)})});
+}
+const NAMES={divergence:'Divergence',whale:'Whale minute',imbalance:'Book imbalance'};
+const WHY=s=>s.kind==='whale'?`${usd(s.delta)} in one minute`:s.kind==='divergence'?(s.side>0?'price fell, buyers kept buying':'price rose, sellers kept selling'):(s.side>0?'bids outweighed asks for 5 min':'asks outweighed bids for 5 min');
+const arrow=s=>`<span class="${s>0?'up':'dn'}" aria-label="${s>0?'bullish':'bearish'}">${s>0?'▲':'▼'}</span>`;
+function feed(d){
+  $('feed').innerHTML=d.feed.map(s=>`<li><button data-s="${esc(s.symbol)}">${arrow(s.side)}<span><b>${esc(short(s.symbol))}</b> ${NAMES[s.kind]}<br><span class="mute">${WHY(s)}</span></span><span style="text-align:right">${tm(s.t)}<br><span class="mute">${s.fwd===null?'open':pc(s.fwd)+' in 15m'}</span></span></button></li>`).join('')||'<li class="mute">No signals yet. Each coin needs an hour of data first.</li>';
+  const w=d.feed.filter(s=>s.kind==='whale').map(s=>s.symbol+s.t);
+  if(seen&&ping&&w.some(k=>!seen.has(k)))beep();
+  seen=new Set(w);
+}
+function board(d){
+  $('boardsub').textContent=`${(d.minutes/60).toFixed(1)} hours recorded so far`;
+  $('board').innerHTML=d.board.map(b=>`<tr><td>${NAMES[b.kind]}</td><td>${b.n}</td>`+(b.n?`<td>${(b.win*100).toFixed(0)}%</td><td>${pc(b.gross,3)}</td><td>${pc(b.edge,3)}</td><td><b>${pc(b.net,3)}</b></td>`:'<td colspan="4" class="mute">not enough data</td>')+'</tr>').join('');
+}
+function beep(){const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.connect(g).connect(actx.destination);o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(420,t+.5);o.frequency.exponentialRampToValueAtTime(180,t+1.1);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.2,t+.15);g.gain.exponentialRampToValueAtTime(.0001,t+1.2);o.start(t);o.stop(t+1.2)}
+
+function chart(d){
+  const el=$('chart'),b=d.bars;if(b.length<2){el.innerHTML='<p class="mute">No data for this coin yet.</p>';return}
+  const W=Math.max(320,el.clientWidth),R=66,PH=210,CH=100,G=30,H=PH+G+CH+24,w=W-R;
+  let c=0;const cvd=b.map(x=>c+=x.delta),t0=b[0].t,t1=b[b.length-1].t,X=t=>(t-t0)/(t1-t0)*w;
+  const sc=(a,top,h)=>{let lo=Math.min(...a),hi=Math.max(...a);const p=(hi-lo||Math.abs(hi)*.001||1)*.12;lo-=p;hi+=p;return{y:v=>top+h-(v-lo)/(hi-lo)*h,lo,hi}};
+  const P=sc(b.map(x=>x.close),16,PH-16),C=sc([0,...cvd],PH+G,CH);
+  const path=(vals,s)=>b.map((x,i)=>(i&&x.t-b[i-1].t<=5*MIN?'L':'M')+X(x.t).toFixed(1)+' '+s.y(vals[i]).toFixed(1)).join('');
+  const grid=(s,n,fmt)=>Array.from({length:n},(_,i)=>s.lo+(s.hi-s.lo)*(i+.5)/n).map(v=>`<line x1="0" x2="${w}" y1="${s.y(v)}" y2="${s.y(v)}" stroke="#2b2b2c"/><text x="${w+8}" y="${s.y(v)+4}">${fmt(v)}</text>`).join('');
+  const n=W<600?3:6,ticks=Array.from({length:n},(_,i)=>t0+(t1-t0)*(i+.5)/n).map(t=>`<text x="${X(t)}" y="${H-4}" text-anchor="middle">${tm(t)}</text>`).join('');
+  const marks=d.signals.map(s=>{const x=X(s.t),y=P.y(s.price)+(s.side>0?13:-13),k=s.side>0?-1:1;return`<path d="M${x-6} ${y-k*5}L${x+6} ${y-k*5}L${x} ${y+k*5}Z" fill="var(--${s.side>0?'buy':'sell'})" stroke="#191919" stroke-width="2" paint-order="stroke"/>`}).join('');
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" fill="#a3a29d" font-size="11" role="img" aria-label="Price and CVD for ${esc(cur)}"><text x="0" y="10">Price, USDT</text>${grid(P,4,f)}<path d="${path(b.map(x=>x.close),P)}" fill="none" stroke="#f2f2f0" stroke-width="2" stroke-linejoin="round"/>${marks}
+   <text x="0" y="${PH+G-8}">CVD, USD</text>${grid(C,2,usd)}<line x1="0" x2="${w}" y1="${C.y(0)}" y2="${C.y(0)}" stroke="#666"/><path d="${path(cvd,C)}" fill="none" stroke="var(--warn)" stroke-width="2" stroke-linejoin="round"/>${ticks}<line id="cx" y1="12" y2="${PH+G+CH}" stroke="#888" visibility="hidden"/></svg><div id="tip"></div>`;
+  const svg=el.firstChild,tip=$('tip'),cx=svg.querySelector('#cx');
+  svg.onpointermove=e=>{const r=svg.getBoundingClientRect(),t=t0+(e.clientX-r.left)/r.width*W/w*(t1-t0);let i=0;b.forEach((x,j)=>{if(Math.abs(x.t-t)<Math.abs(b[i].t-t))i=j});
+    const x=b[i],px=X(x.t),s=d.signals.filter(q=>q.t===x.t);cx.setAttribute('x1',px);cx.setAttribute('x2',px);cx.setAttribute('visibility','visible');
+    tip.innerHTML=`<b>${tm(x.t)}</b><br>price ${f(x.close)}<br>delta ${usd(x.delta)}<br>CVD ${usd(cvd[i])}`+(x.imb===null?'':`<br>book ${sg(x.imb)}${Math.abs(x.imb).toFixed(2)}`)+s.map(q=>`<br>${arrow(q.side)} ${NAMES[q.kind]}`).join('');
+    tip.style.display='block';const L=px*r.width/W;tip.style.left=(L>r.width/2?L-tip.offsetWidth-12:L+12)+'px';tip.style.top='24px'};
+  svg.onpointerleave=()=>{tip.style.display='none';cx.setAttribute('visibility','hidden')};
+  const l=b[b.length-1];$('sym').textContent=cur;$('px').textContent=f(l.close);$('symsub').textContent=`${pc(l.close/b[0].close-1)} price, ${usd(c)} CVD over the window`;
+}
+let last;
+async function sym(){const want=cur+mins;try{const d=await get(`/api/symbol?s=${encodeURIComponent(cur)}&minutes=${mins}`);if(want===cur+mins)chart(last=d)}catch{$('symsub').textContent='could not load the chart'}}
+function pick(s){cur=s;document.querySelectorAll('#heat [data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));sym()}
+async function flow(){try{const d=await get('/api/flow');
+  if(d.empty){$('mood').textContent='No data yet. Start the collector and give me an hour.';$('live').className='pill off';return}
+  if(!d.coins.some(c=>c.symbol===cur))cur=d.coins[0].symbol;
+  mood(d);heat(d);feed(d);board(d);sym()}catch{$('mood').textContent='The bot server is not answering.';$('live').className='pill off'}}
+async function quotes(){
+  const base=$('base').value.trim().toUpperCase();let r;try{r=await get('/api/quotes?base='+encodeURIComponent(base))}catch{$('spread').textContent='prices unavailable';return}
+  const spot=r.filter(x=>!x.error&&x.exchange!=='hyperliquid'),ok=r.filter(x=>!x.error),lo=Math.min(...spot.map(x=>x.ask)),hi=Math.max(...spot.map(x=>x.bid));
+  $('q').innerHTML=r.map(x=>`<tr><td>${esc(x.exchange)}</td>`+(x.error?`<td class="mute" colspan="3">not available</td>`:`<td>${esc(x.symbol)}</td><td class="${spot.includes(x)&&x.bid===hi?'best':''}">${f(x.bid)}</td><td class="${spot.includes(x)&&x.ask===lo?'best':''}">${f(x.ask)}</td>`)+`<td>${x.keys?'set':'none'}</td></tr>`).join('');
+  const keep=$('ex').value;$('ex').innerHTML=ok.map(x=>`<option>${esc(x.exchange)}</option>`).join('');if(ok.some(x=>x.exchange===keep))$('ex').value=keep;
+  $('spread').textContent=spot.length>1?`best spot gap ${pc(hi/lo-1,3)} before fees`:'';
+}
+async function acct(){const a=await get('/api/account'),p=Object.entries(a.positions);$('cash').textContent='$'+a.cash.toLocaleString('en-US',{maximumFractionDigits:2});
+  $('pos').innerHTML=p.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${f(v)}</td></tr>`).join('')||'<tr><td class="mute" colspan="2">no open positions</td></tr>'}
+document.querySelectorAll('[data-side]').forEach(b=>b.onclick=async()=>{const side=b.dataset.side;b.disabled=true;
+  try{const r=await(await fetch('/api/paper-order',{method:'POST',body:JSON.stringify({exchange:$('ex').value,base:$('base').value.trim(),side,usd:$('usd').value})})).json();
+  $('msg').textContent=r.error?'Not filled: '+r.error:`${side==='buy'?'Bought':'Sold'} ${f(r.qty)} at ${f(r.price)}`;acct()}catch{$('msg').textContent='Not filled: the server did not answer'}b.disabled=false});
+[[60,'1h'],[240,'4h'],[720,'12h'],[1440,'24h']].forEach(([m,l])=>{const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',m===mins);b.onclick=()=>{mins=m;[...$('range').children].forEach(x=>x.setAttribute('aria-pressed',x===b));sym()};$('range').append(b)});
+$('heat').onclick=$('feed').onclick=e=>{const b=e.target.closest('[data-s]');if(b)pick(b.dataset.s)};
+$('snd').onclick=e=>{ping=!ping;const b=e.currentTarget;b.setAttribute('aria-pressed',ping);b.textContent='🐋 Whale ping: '+(ping?'on':'off');if(ping){actx=actx||new AudioContext();beep()}};
+$('go').onclick=quotes;$('base').onkeydown=e=>{if(e.key==='Enter')quotes()};
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>last&&chart(last),150)});
+flow();quotes();acct();setInterval(flow,20000);setInterval(quotes,15000);
 </script></body></html>

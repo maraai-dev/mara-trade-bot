@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from . import flow_api
 from .connectors import ALL
 from .paper import PaperAccount
 
@@ -45,6 +46,11 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(b)
         elif u.path == "/api/quotes":
             self._json(quotes(q.get("base", ["BTC"])[0].upper()))
+        elif u.path == "/api/flow":
+            self._json(flow_api.flow())
+        elif u.path == "/api/symbol":
+            minutes = min(max(int(q.get("minutes", ["240"])[0]), 30), 1440)
+            self._json(flow_api.symbol(q.get("s", ["BTCUSDT"])[0].upper(), minutes))
         elif u.path == "/api/account":
             self._json({"mode": os.getenv("MODE", "paper"), **ACCOUNT.state})
         else:

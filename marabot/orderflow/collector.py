@@ -7,6 +7,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
+import socket
 import sqlite3
 import time
 from pathlib import Path
@@ -19,7 +21,7 @@ from .bars import FIELDS, Aggregator, Bar
 REST = "https://fapi.binance.com"
 WS_MARKET = "wss://fstream.binance.com/market/stream?streams="
 WS_PUBLIC = "wss://fstream.binance.com/public/stream?streams="
-DB = Path(__file__).resolve().parents[2] / "state" / "orderflow.db"
+DB = Path(os.getenv("MARABOT_DB") or Path(__file__).resolve().parents[2] / "state" / "orderflow.db").resolve()
 
 
 def top_symbols(n: int) -> list[str]:
@@ -111,6 +113,12 @@ def main():
     ap.add_argument("--top", type=int, default=30)
     ap.add_argument("--minutes", type=float, default=0, help="stop after N minutes (0 = run forever)")
     a = ap.parse_args()
+    guard = socket.socket()                        # one collector at a time: two would write the same bars
+    try:
+        guard.bind(("127.0.0.1", 8778))
+    except OSError:
+        print("collector is already running")
+        return
     syms = top_symbols(a.top)
     print(f"collecting {len(syms)} symbols -> {DB}\n{', '.join(syms)}")
     c = Collector(syms, open_db())
